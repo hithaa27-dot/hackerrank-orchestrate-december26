@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hackerrank-orchestrate-mcp": {
+      "type": "http",
+      "url": "https://www.hackerrank.com/community/orchestrate/mcp"
+    }
+  }
+}
