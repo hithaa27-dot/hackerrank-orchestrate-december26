@@ -1,0 +1,81 @@
+# Decision Rules and Unresolved Questions
+
+This is a data-grounded pre-implementation specification. It contains no allocation code. Statements are labeled **Explicit** when the challenge/request/brief states them, **Observed** when present in data, and **Recommendation** when they are prudent deterministic handling but not a universal challenge formula.
+
+## Deterministic evidence flow
+
+1. **Parse one request.** Read `case_id`, `campaign_id`, `as_of`, `decision_deadline`, `budget_usd`, objective, exact success event, secondary metric/operator/limit, optional monetary fields, and all additional instructions in `question`.
+2. **Load brief and scopes.** Match campaign ID to a brief's explicit `Campaign ID`. Select only `case_scopes` rows for this `case_id`; require `eligible=1`. Keep scope dimensions (country/region/audience/platform/channel/device/OS/language/age band) attached to evidence.
+3. **Resolve ads and delivery.** Join request scope to `delivery_report` by `scope_id`; join delivery to `ads` by `ad_id`. Treat `ads.ad_source='peer'` as a peer, not the client's own campaign ad. Inspect a referenced creative only if it can change the decision.
+4. **Filter historical evidence.** **Explicit:** `as_of` is the historical cutoff. **Recommendation:** exclude records with `reported_on > as_of`; treat an outcome/secondary value as confirmed only when it is reported and settled by cutoff. Keep later-settling or null-count records pending, not zero. Filter capacity records using both report availability and their `effective_on` date.
+5. **Match qualification exactly.** Select outcome rows whose `event` exactly equals request `success_event`; interpret `stage`, `measurement_definition`, and the campaign's qualifying-outcome definition. Use same delivery/cohort dates for spend and outcomes. Do not count funnel events as completed outcomes.
+6. **Apply constraints before allocating.** Bound allocations by request budget, eligible scope cap, applicable dated ad limit, and any request-specific stock, unit, reservation, service, or booking restriction. Keep unsupported funds unallocated.
+7. **Evaluate protected metric.** Match `secondary_reports.metric` to the request name and use its numerator, denominator, `window_days`, reporting and settlement dates. Evaluate the provided `<=`/`>=` operator against the supplied limit. Do not claim a pass from missing/pending/undefined evidence.
+8. **Compare and explain.** Analyze completed A/B designs only with the delivery IDs assigned to their arms. Separate causal evidence from descriptive correlation. Propose a future test only when useful, and state what result would change the recommendation.
+9. **Validate output deterministically.** Check one output per scored case, exact CSV header, JSON arrays, evidence IDs, no budget/eligibility/cap breaches, secondary status, and allocation plus unallocated budget reconciliation.
+
+## Objective calculations
+
+### `cost_per_outcome`
+
+- **Explicit:** Optimize cost per request's qualifying outcome, as defined in the relevant brief/request. The campaign examples for AT&T, Cadbury, Postman, and Starbucks explicitly use spend divided by same-cohort confirmed outcomes and require zero outcomes with the ratio left blank.
+- **Recommendation:** For an evidence-supported delivery/cohort, use `sum(spend_usd) / qualifying_outcome_count` only when spend and settled outcome counts refer to the same eligible ad/scope/date cohort and denominator is positive. Report numerator, denominator, unit, and status alongside any ratio.
+- **Do not:** Substitute clicks, installs, funnel starts, or peer results for the named success event; divide spend from one period by outcomes from another; call a pending count zero.
+
+### `max_confirmed_outcomes`
+
+- **Explicit:** Maximize the named qualifying outcome under the case budget, secondary guardrail, eligibility, and capacity. Requests may impose one complete booking, prohibit partial blocks, and specify a formula.
+- **Observed exception to a simple “confirmed only” reading:** `case_54` (Samsung) says to estimate each quoted block by `quoted budget / historical spend on that ad * qualifying outcomes from that same delivery`, round down to a whole outcome, and check the settled historical secondary rate. This is a request-specific projection, not a general permission to scale historical outcomes.
+- **Recommendation:** Mark that estimate as `projected`, identify the historical delivery and signed quote, honor complete-block amounts/rounding exactly, and do not describe the estimate as confirmed historical outcomes.
+
+### `net_value`
+
+- **Explicit:** Follow the individual question's signed contribution/value, qualifying event, incentives/offer credits, reservation price, and rounding instructions.
+- **Observed examples:** `case_36` gives Target unit contributions of USD 22 (`ad_09`) and USD 25 (`ad_11`), already reflecting returns/offer credits. `case_59`, `case_145`, and `case_626` explicitly say to project whole outcomes by scaling historical qualifying outcomes per historical ad dollar, round down, compute contribution before incentives, subtract the request's per-order incentive, then subtract reservation price. The request asks to leave the budget open if neither option has positive net value.
+- **Recommendation:** Apply a formula only when every required term and population is specified. Do not subtract returns/credits twice if the signed contribution already includes them. Do not infer a value from a campaign's retail price or a peer's result. When the request and data leave value/eligibility/evidence uncertain, keep that spend unallocated and state why.
+- **Input fields are not universally populated:** 36 requests have `outcome_value_usd`; 10 have `incentive_cost_usd`; all such populated values occur on `net_value` requests. The rest of the economic detail can be in free-text questions. Never treat blank fields as zero without explicit wording.
+
+## Eligibility, caps, and budgets
+
+- **Explicit:** Client eligibility is request-scoped. In `case_02`, two Chicago scopes differ: `scope_35` is ineligible while `scope_40` is eligible with a USD 77 cap. City matching alone is insufficient.
+- **Explicit:** Do not allocate to `eligible=0`. **Recommendation:** treat `eligible=NULL` as unknown/not approved, never as true.
+- **Explicit:** `case_scopes.max_spend_usd` and the matching `ad_limits` row constrain placement spend. `ad_limits.max_spend_usd=0` is a zero-spend cap. Example `ad-limit_01` allows at most USD 55 for `scope_110` + `ad_12`; `ad-limit_02` sets USD 0 for an ad naming the wrong market.
+- **Observed:** `ad_limits` is a dated history, with 194 repeated `(scope_id,ad_id)` groups. Example `scope_287` + `ad_01` progresses from provisional USD 91 to signed USD 47 to revised USD 42. Do not choose the maximum or sum revisions.
+- **Recommendation:** A candidate spend cannot exceed any applicable request, campaign, scope, ad, capacity, and explicit question limit. `remaining_capacity` is an integer and has no schema unit; use it only as directed by the request/reason or when its unit is established. Never convert it to dollars by guesswork.
+- **Explicit:** A brief's campaign total and test allowance are context/limits; a testing allowance is not a required allocation. The tested request budget is the per-case rollout budget. Do not double-spend a campaign budget across independent scored cases unless the request explicitly makes them cumulative.
+- **Explicit:** Preserve unsupported or infeasible budget as `unallocated_budget_usd`. A test's estimated cost is distinct from rollout allocation; the guide defines unallocated using rollout allocations alone.
+
+## Secondary metric handling
+
+- **Explicit:** Use the request's `secondary_metric`, `secondary_operator`, and `secondary_limit_pct`. `<=` appears on 490 requests and `>=` on 10. A few metrics are minimum-share requirements, not failure-rate ceilings.
+- **Observed:** `secondary_reports` stores `numerator`, `denominator`, `window_days`, `reported_on`, and nullable `settles_on`. There are 77 null numerators, 95 zero numerators, no null/zero denominators in the current table. These states differ: null is not a confirmed zero.
+- **Recommendation:** If and only if numerator and denominator represent the named rate/share for the eligible cohort and the denominator is positive, calculate `100 * numerator / denominator` for a percent metric; compare using the supplied operator. Otherwise set the value/status to unavailable or pending as supported by evidence and `meets_limit=null`.
+- **Explicit output statuses:** `confirmed` = settled by cutoff; `pending` = still expected; `unavailable` = no usable value (including missing report/zero denominator); `partial_window` = partial measurement; `projected` = forecast.
+
+## Reporting windows and snapshots
+
+- **Explicit:** Historical evidence must be available by `as_of`; campaign briefs and requests can impose attribution, fulfillment, return, verification, or event windows.
+- **Observed:** `outcome_reports` has 4,571 rows, stages `funnel` (2,289) and `outcome` (2,282). There are 62 null outcome counts, all on outcome-stage rows with a settlement date. Repeated `(delivery_id,event,stage)` keys occur in 167 groups at different `reported_on` dates.
+- **Observed:** `secondary_reports` has 2,193 rows, 61 metric names and windows of 2–8 days; 77 numerators are null. There are 76 repeated `(delivery_id,metric)` groups across report dates.
+- **Recommendation:** Select the latest report snapshot available by the case cutoff for a delivery/event/metric, using `measurement_definition` and dates to understand whether it replaces an earlier snapshot. Never sum successive snapshots unless the definition explicitly says rows are incremental.
+- **Future leakage example:** `outcome-report_1955` is dated 2026-12-19; it cannot support a request with an earlier `as_of`. `outcome-report_2514` was reported 2026-12-13 but remains null until its 2026-12-20 settlement; at `as_of=2026-12-16`, it is pending.
+
+## A/B tests and creative evidence
+
+- **Explicit:** The `ab_tests` record supplies comparison/arm/delivery IDs, `assignment_method`, `changed_element`, `held_fixed`, and `reported_on`. Join the assigned arm deliveries to all relevant delivery/outcome/secondary evidence by `delivery_id`.
+- **Explicit:** Hold audience, placement, offer, and other variables fixed to isolate a creative change. If multiple elements differ, describe the full-ad comparison instead of assigning credit to one element.
+- **Recommendation:** Require a comparable cohort and settled primary/secondary results before a completed test changes allocation. State both arms' metrics and limit result, not only the winning primary number. A proposed test must name the varied element, held-fixed factors, decision rule, price/fees, available post-rollout budget, and feasible delivery/reporting time when those details are requested.
+- **Explicit:** Media details are evidence only when inspected. Cite exact copy, image detail, or video timestamp; segment timing is relative to the original video. Use peer performance only as a comparable benchmark, not causal proof.
+
+## Unresolved questions before implementation
+
+1. **Null scope cap:** `case_scopes.max_spend_usd` is null on 593 rows. The schema does not state whether null means no explicit cap or missing capacity evidence; do not silently treat it as unlimited.
+2. **Null capacity/unit:** `ad_limits.remaining_capacity` is null on most rows and has no unit column. Clarify each use from request wording/reason; do not convert to USD by assumption.
+3. **Ad-limit revisions:** The data shows provisional/signed/revised approvals for the same scope/ad. Latest applicable `reported_on`/`effective_on` is a plausible selection rule, but replacement semantics are not uniformly declared; preserve source IDs and inspect `reason`.
+4. **Outcome snapshot semantics:** Some measurement definitions explicitly call later rows replacements; not every record states this. Confirm before generalizing snapshot selection.
+5. **Secondary metric definitions:** No separate metric dictionary exists in `secondary_reports`; numerator/denominator meaning must be grounded in question/brief/report context. Names alone may be ambiguous.
+6. **Economics:** Most request `outcome_value_usd` and `incentive_cost_usd` cells are blank. Some questions provide signed value/booking economics; others may not. Do not invent missing amounts or use one generic net-value formula.
+7. **Forecasting:** When a question explicitly requests scaling/rounding of historical outcomes for a booked block, its assumptions and projection status must be surfaced. The broader challenge does not authorize unconstrained extrapolation.
+8. **Test timing and cost:** Some requests specify full delivery days, review windows, sample sizes, arm floors, or one-time setup cost in free text. These cannot be derived from the A/B schema alone; parse the exact case question and relevant limit reason.
+9. **Campaign-level cumulative spend:** Brief totals repeat across many independent request rows. The local contract treats each row as a separate decision, but any case-specific cumulative reservation language overrides a standalone-budget assumption.
+10. **Missing media:** Eight ad rows have empty media paths. Missing creative content must not be described as inspected; use other evidence or leave the creative claim unstated.
