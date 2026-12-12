@@ -14,6 +14,17 @@ This is a data-grounded pre-implementation specification. It contains no allocat
 8. **Compare and explain.** Analyze completed A/B designs only with the delivery IDs assigned to their arms. Separate causal evidence from descriptive correlation. Propose a future test only when useful, and state what result would change the recommendation.
 9. **Validate output deterministically.** Check one output per scored case, exact CSV header, JSON arrays, evidence IDs, no budget/eligibility/cap breaches, secondary status, and allocation plus unallocated budget reconciliation.
 
+## Implemented Stage 3 metrics analysis
+
+`meraki.intelligence.analyze_campaign_metrics(request, evidence_bundle)` is a pure analysis step over Stage 2 evidence; it does not read the dataset or choose an allocation. `EvidenceItem.delivery_id` is the join key for delivery, outcome, secondary, A/B, and video evidence. Results remain separated by delivery so spend and reports from different cohorts are not combined implicitly.
+
+- A qualifying outcome must match both the request's exact `success_event` and `stage="outcome"`. Only `quality="settled"` values are exposed as confirmed. Pending, conflicting, incomplete, un-settled, or missing values do not become confirmed zeroes.
+- `cost_per_outcome` is calculated from that delivery's spend and settled outcome count only when the count is positive. A confirmed zero count remains visible, while the ratio is unavailable.
+- `max_confirmed_outcomes` reports settled observed counts. Request-specific projections described only in free text are not inferred by this metrics layer.
+- `net_value` is calculated only when both `outcome_value_usd` and `incentive_cost_usd` are explicitly present, using confirmed outcomes × (value − incentive) − delivery spend. Other terms or free-text-only formulas are not inferred.
+- A secondary rate is calculated as `100 × numerator / denominator` only for settled evidence with a positive denominator and a valid ratio. The supplied `<=` or `>=` operator and percentage limit determine `meets_limit`; unavailable or pending values leave it null.
+- Completed A/B arms reference the metrics for their assigned deliveries. The analysis does not pool arm deliveries, declare a causal winner, or propose a future test.
+
 ## Objective calculations
 
 ### `cost_per_outcome`

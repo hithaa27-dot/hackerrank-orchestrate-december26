@@ -36,6 +36,7 @@ class EvidenceItem:
     quality: str
     scope_id: str | None = None
     details: Mapping[str, object] = field(default_factory=dict)
+    delivery_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -447,6 +448,7 @@ def _add_report_evidence(
                     quality=quality,
                     scope_id=scope_ids.get(delivery_id),
                     details=details,
+                    delivery_id=delivery_id,
                 )
             )
 
@@ -754,6 +756,7 @@ def retrieve_evidence(
                     source_reference=reference,
                     quality="peer_benchmark_only" if is_peer else metric_quality,
                     scope_id=str(delivery["scope_id"]),
+                    delivery_id=delivery_id,
                     details={
                         "ad_source": ad.get("ad_source"),
                         "metric_quality": metric_quality,
@@ -926,6 +929,7 @@ def retrieve_evidence(
                         else "observed"
                     ),
                     scope_id=delivery_scopes[delivery_id],
+                    delivery_id=delivery_id,
                     details={
                         "comparison_id": row["comparison_id"],
                         "arm_id": row["arm_id"],
@@ -979,6 +983,7 @@ def retrieve_evidence(
                         )
                     ),
                     scope_id=delivery_scopes[delivery_id],
+                    delivery_id=delivery_id,
                     details={
                         "segment_start_ms": row["segment_start_ms"],
                         "segment_end_ms": row["segment_end_ms"],

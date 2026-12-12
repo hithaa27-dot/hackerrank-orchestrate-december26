@@ -90,6 +90,8 @@ Aggregate sample facts:
 - All 270 primary metric objects are marked `confirmed`; secondary metric objects include 206 `confirmed` and 64 `pending`.
 - `case_13` keeps its full USD 200 budget unallocated; `case_34` has a zero budget and no allocation. These examples show that an allocation is not required merely because a request exists.
 
+Stage 3 analyzed all 37 sample requests against the current evidence and produced 270 per-delivery primary results, all with `unavailable` status under the settled-only rule in `DECISION_RULES.md`. This conflicts with the sample output's 270 `confirmed` primary statuses. The analyzer follows the settled-only rule; reconcile this reference-output discrepancy before using its statuses to build scored output.
+
 Per-case audit (`A` = analyzed comparison, `P` = proposed comparison; unallocated amounts are USD):
 
 | Case | Campaign | Objective | Allocations | Unallocated | Comparison |
@@ -161,3 +163,7 @@ Example scope conflict — `case_02` (IKEA): `scope_35` is Chicago but has `elig
 - Creative retrieval reads ad copy/CTA and checks media file path, extension, and byte size only; it does not load image/video contents. Video segment evidence includes the supplied timestamp and playback/CTA metadata. Missing and unsafe asset paths are diagnosed.
 
 The retriever does not calculate objective metrics, infer creative content, decide whether a reported value is causally comparable, or allocate budget. Those remain downstream responsibilities.
+
+The Stage 3 `meraki.intelligence.analyze_campaign_metrics(request, evidence_bundle)` layer consumes this bundle without additional dataset access. Delivery-linked `EvidenceItem` records expose `delivery_id` so outcome, secondary, A/B, and video records are matched to the exact delivery rather than inferred from ad/scope/date. Request, scope, ad, brief, asset, and ad-limit evidence has no delivery ID.
+
+Metric analysis is per delivery cohort. It calculates cost per outcome only from matched spend and settled exact-event outcome counts, counts settled outcomes for `max_confirmed_outcomes`, evaluates secondary numerator/denominator rates with the request's operator, and calculates `net_value` only when both per-outcome economics fields are explicit. Completed A/B arms retain their delivery-level metrics; the analyzer does not declare causal winners or allocate budget. Free-text-only projections and missing economic terms are reported as unavailable rather than inferred.

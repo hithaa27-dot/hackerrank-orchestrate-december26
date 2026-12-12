@@ -5,7 +5,7 @@ from pathlib import Path
 
 from meraki.config import DATASET_DIR
 from meraki.data.loader import load_marketing_requests, load_sample_marketing_requests
-from meraki.intelligence import retrieve_evidence
+from meraki.intelligence import analyze_campaign_metrics, retrieve_evidence
 
 
 def _create_database(
@@ -285,6 +285,21 @@ class EvidenceRetrievalTests(unittest.TestCase):
             all(item.quality == "peer_benchmark_only" for item in peer_items)
         )
 
+    def test_delivery_ids_are_preserved_on_linked_evidence(self) -> None:
+        bundle = retrieve_evidence(self.request, self.dataset_dir)
+        evidence_by_id = {item.evidence_id: item for item in bundle.evidence}
+        linked_evidence_ids = (
+            "delivery:delivery_ok:spend_usd",
+            "outcome_reports:outcome_new_a",
+            "secondary_reports:secondary_pending",
+            "ab_tests:comparison_ok:arm_a:delivery_ok",
+            "video_segment:video_ok",
+        )
+
+        for evidence_id in linked_evidence_ids:
+            with self.subTest(evidence_id=evidence_id):
+                self.assertEqual(evidence_by_id[evidence_id].delivery_id, "delivery_ok")
+
     def test_missing_scope_and_invalid_request_are_explicit(self) -> None:
         missing_case = dict(self.request, case_id="not_a_case")
         bundle = retrieve_evidence(missing_case, self.dataset_dir)
@@ -336,6 +351,12 @@ class SuppliedDatasetRetrievalTests(unittest.TestCase):
                 request = requests[case_id]
                 bundle = retrieve_evidence(request, DATASET_DIR)
                 self.assertEqual(bundle.campaign_id, campaign_id)
+                analysis = analyze_campaign_metrics(request, bundle)
+                self.assertEqual(analysis.objective, objective)
+                self.assertTrue(analysis.deliveries)
+                self.assertTrue(
+                    all(delivery.delivery_id for delivery in analysis.deliveries)
+                )
                 request_item = next(
                     item for item in bundle.evidence
                     if item.evidence_id == f"request:{case_id}"
