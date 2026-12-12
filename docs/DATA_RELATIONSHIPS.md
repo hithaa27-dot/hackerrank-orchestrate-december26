@@ -147,3 +147,17 @@ Example scope conflict — `case_02` (IKEA): `scope_35` is Chicago but has `elig
 - `ad_limits` has `max_spend_usd` from USD 0 to USD 160. All 792 rows have a numeric `max_spend_usd`; 21 are zero. Only 18 rows have `remaining_capacity`; 17 of those are zero and the maximum is 12.
 - `ad-limit_02` (`scope_114`,`ad_71`) is a zero-spend limit because the creative names the other market's parlour. `ad-limit_07` is zero because a Renault dealer route has no eligible appointments. `ad-limit_05` caps stock-constrained `ad_69` at USD 30.
 - `scope_id`/`ad_id` are the logical pair for the ad cap. The pair can have dated records that change the amount; `ad-limit_09`, `_10`, `_11` for `scope_287` + `ad_01` show provisional USD 91, then signed USD 47, then revised USD 42 clearances. Use dates and reason rather than selecting the largest cap.
+
+## Evidence retrieval implementation
+
+`meraki.intelligence.retrieve_evidence(request, dataset_dir=None)` returns an `EvidenceBundle` with deterministic `EvidenceItem` and `EvidenceIssue` tuples. Each item carries a stable ID, source/reference, campaign/ad/scope IDs when available, metric/value, reporting dates, scope eligibility, a categorical quality, and source-specific details. It reads databases through the existing read-only connection helper.
+
+- Only request-specific scopes with `eligible=1` contribute performance evidence. Ineligible and unknown scopes remain visible as scope facts and diagnostics, but their delivery records are not queried.
+- Client campaign ads are retrieved from `ads.campaign_id`; peer ads delivered in an eligible scope are retained with `peer_benchmark_only` quality. Other campaigns' client ads are excluded.
+- Deliveries, report publication dates, A/B records, video segment reports, and ad-limit report/effective dates are filtered against request `as_of`. Future records are omitted and referenced in issues.
+- Outcome and secondary records are grouped by their logical delivery/event/stage or delivery/metric key. The latest report snapshot available by `as_of` is returned, never added to earlier snapshots. Disagreeing records at the latest report date are all retained with `conflicting` quality and an error issue; earlier snapshots are referenced as superseded.
+- For reports, quality distinguishes `settled` (settlement date at or before cutoff), `pending` (settlement date after cutoff), `reported` (non-null value with no settlement date supplied), and `incomplete` (missing value without a future settlement date). A retrieved event remains tagged with its original stage; a funnel stage is not silently promoted to an outcome.
+- Applicable ad-limit evidence is chosen by latest `effective_on`, then latest `reported_on`, among records with both dates at/before cutoff. Conflicts at that latest date are surfaced rather than resolved by selecting a larger cap. Scope caps that are null and missing ad-limit rows are reported as unavailable.
+- Creative retrieval reads ad copy/CTA and checks media file path, extension, and byte size only; it does not load image/video contents. Video segment evidence includes the supplied timestamp and playback/CTA metadata. Missing and unsafe asset paths are diagnosed.
+
+The retriever does not calculate objective metrics, infer creative content, decide whether a reported value is causally comparable, or allocate budget. Those remain downstream responsibilities.

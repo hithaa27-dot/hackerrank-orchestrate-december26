@@ -56,8 +56,14 @@ def load_sample_marketing_requests() -> list[dict[str, str]]:
     return load_csv("sample_marketing_requests.csv")
 
 
-def load_campaign_briefs() -> dict[str, str]:
-    directory = dataset_path("campaign_briefs")
+def load_campaign_briefs(
+    dataset_dir: str | Path | None = None,
+) -> dict[str, str]:
+    if dataset_dir is None:
+        directory = dataset_path("campaign_briefs")
+    else:
+        root = Path(dataset_dir).expanduser().resolve()
+        directory = (root / "campaign_briefs").resolve()
     if not directory.exists():
         raise FileNotFoundError(f"Campaign brief directory does not exist: {directory}")
     if not directory.is_dir():
@@ -69,7 +75,13 @@ def load_campaign_briefs() -> dict[str, str]:
 
     briefs: dict[str, str] = {}
     for candidate in candidates:
-        path = dataset_path(Path("campaign_briefs") / candidate.name)
+        path = candidate.resolve()
+        try:
+            path.relative_to(directory)
+        except ValueError as exc:
+            raise ValueError(
+                f"Campaign brief must stay inside {directory}: {candidate}"
+            ) from exc
         _require_file(path, "Campaign brief")
         try:
             briefs[path.stem] = path.read_text(encoding="utf-8-sig")
