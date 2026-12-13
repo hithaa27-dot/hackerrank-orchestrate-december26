@@ -1,8 +1,8 @@
 # Full-Run Token Usage and Cost Report
 
-- Run timestamp: 2026-12-13T14:04:07.169288+05:30
+- Run timestamp: 2026-12-13T15:54:57.022539+05:30
 - Scored requests processed: 500 / 500
-- Local deterministic orchestration processing time: 18.472366 seconds
+- Local deterministic orchestration processing time: 16.205455 seconds
 - Verified submission CSV SHA-256: 47c7669513323a8043e2045c72ea7490589a63fafb8a3fcc1c1252dd12278df1
 - Model providers used: none
 - Model names used: none

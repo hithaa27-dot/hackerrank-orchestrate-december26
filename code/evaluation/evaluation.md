@@ -1,6 +1,6 @@
 # merAkI Full-Run Evaluation
 
-Run timestamp: 2026-12-13T14:04:07.169288+05:30
+Run timestamp: 2026-12-13T15:54:57.022539+05:30
 
 ## Full scored run
 
@@ -20,7 +20,7 @@ Run timestamp: 2026-12-13T14:04:07.169288+05:30
 | Unsupported creative recommendations (untraceable or without a matching actionable insight) | 0 |
 | Decision allocations | 0 |
 | Unallocated request budgets (sum) | USD 70136 |
-| Processing time | 18.472366 seconds |
+| Processing time | 16.205455 seconds |
 
 The rates above are measured against the actual 500-request run. No accuracy or uplift score is inferred from worked examples.
 
