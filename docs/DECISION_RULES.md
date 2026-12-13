@@ -1,6 +1,6 @@
 # Decision Rules and Unresolved Questions
 
-This is a data-grounded pre-implementation specification. It contains no allocation code. Statements are labeled **Explicit** when the challenge/request/brief states them, **Observed** when present in data, and **Recommendation** when they are prudent deterministic handling but not a universal challenge formula.
+This is a data-grounded specification for evidence analysis and deterministic allocation. Statements are labeled **Explicit** when the challenge/request/brief states them, **Observed** when present in data, and **Recommendation** when they are prudent deterministic handling but not a universal challenge formula.
 
 ## Deterministic evidence flow
 
@@ -46,6 +46,29 @@ This is a data-grounded pre-implementation specification. It contains no allocat
 - **Recommendation:** Apply a formula only when every required term and population is specified. Do not subtract returns/credits twice if the signed contribution already includes them. Do not infer a value from a campaign's retail price or a peer's result. When the request and data leave value/eligibility/evidence uncertain, keep that spend unallocated and state why.
 - **Input fields are not universally populated:** 36 requests have `outcome_value_usd`; 10 have `incentive_cost_usd`; all such populated values occur on `net_value` requests. The rest of the economic detail can be in free-text questions. Never treat blank fields as zero without explicit wording.
 
+## Deterministic budget optimizer
+
+`meraki.decision.optimize_budget` consumes the request, its Stage 2 evidence bundle, the matching Stage 3 metrics, explicit future package quotes keyed by `(ad_id, scope_id)`, and caller attestation that the request question was reviewed. It returns recommended allocations, blocker/constraint records, and the request-budget reconciliation; it does not change or report historical spend as recommended spend.
+
+- A campaign brief must provide one unambiguous `**Total budget** USD ...` value. Permitted spend is capped at the lower of that value and the request budget for each independent request. The unallocated amount is reconciled against the full request budget, so a lower campaign cap remains visibly unallocated.
+- Each package requires an explicit positive whole-cent quote and source reference. The optimizer never scales historical spend, outcomes, or value to invent a future price or forecast. A package that exceeds its scope cap, ad cap, remaining permitted budget, or shared scope capacity is skipped and reported as a constraint.
+- Allocation requires affirmative request-specific scope eligibility, a numeric scope cap, an unambiguous observed ad cap, settled positive historical spend, confirmed qualifying outcomes, and a confirmed passing secondary metric. Pending, unavailable, conflicting, or failed evidence blocks that package.
+- **`cost_per_outcome`:** rank packages by confirmed historical spend divided by confirmed outcomes and select at most the single lowest-cost complete quote package. With no spend-response curve, do not infer that adding other packages will preserve the lowest historical rate.
+- **`net_value`:** require explicit economics to calculate Stage 3 net value, reject packages whose confirmed historical net value is not positive, then rank remaining complete packages by historical net value per quoted dollar. This is a package ranking heuristic, not a forecast of future net value.
+- **`max_confirmed_outcomes`:** rank complete packages by confirmed historical outcomes per quoted dollar and select packages greedily while the complete quotes fit. Historical outcomes are ranking evidence only; they are not promised future counts.
+- Net-value and confirmed-outcome package selection is deterministic greedy selection, not a globally optimal knapsack solution. It does not divide indivisible quoted packages or estimate marginal returns.
+- `question_reviewed=True` is required to allocate because free-text booking, inventory, timing, secondary, and economic constraints are not inferred by this engine. The attestation means a caller reviewed them; the engine does not parse or verify their application. Without it, funds remain unallocated.
+- When the current data lacks confirmed primary evidence by the request cutoff, the engine deliberately returns no allocation and records the relevant evidence gate. This is a limitation of available evidence, not a performance-zero finding.
+
+## Deterministic request orchestration
+
+`meraki.agent.orchestrate_request` composes request parsing, Stage 2 retrieval, cutoff and eligibility review, Stage 3 metrics, the deterministic optimizer, creative analysis, and final decision validation for one request. The result retains the evidence bundle and classifies statements as confirmed facts, inferences, recommendations, missing evidence, contradictions, ruled-out options, or uncertainty. Validation blocks a return if request identities, citations, eligible scopes, caps, protected-metric gates, or budget reconciliation fail.
+
+- No external LLM is used; the reasoning path is deterministic and does not transmit request or evidence data to a provider. The module is therefore the deterministic fallback rather than a model-dependent workflow.
+- Structured fields (objective, budget, success event, dates, and secondary guardrail) are read directly. Free-text constraints are not automatically parsed or claimed as understood. A caller must supply `question_reviewed=True` as an explicit attestation before allocations can be considered; absent that attestation, the optimizer withholds spend.
+- Future quote packages are caller-supplied using explicit amounts and source references. Missing quotes, unavailable settled outcomes, or other optimizer blockers remain visible as categorized statements and unallocated budget.
+- Representative integration tests exercise one request per supported objective and a zero-budget request. The workflow is not run over all 500 scored cases by these tests.
+
 ## Eligibility, caps, and budgets
 
 - **Explicit:** Client eligibility is request-scoped. In `case_02`, two Chicago scopes differ: `scope_35` is ineligible while `scope_40` is eligible with a USD 77 cap. City matching alone is insufficient.
@@ -77,6 +100,16 @@ This is a data-grounded pre-implementation specification. It contains no allocat
 - **Explicit:** Hold audience, placement, offer, and other variables fixed to isolate a creative change. If multiple elements differ, describe the full-ad comparison instead of assigning credit to one element.
 - **Recommendation:** Require a comparable cohort and settled primary/secondary results before a completed test changes allocation. State both arms' metrics and limit result, not only the winning primary number. A proposed test must name the varied element, held-fixed factors, decision rule, price/fees, available post-rollout budget, and feasible delivery/reporting time when those details are requested.
 - **Explicit:** Media details are evidence only when inspected. Cite exact copy, image detail, or video timestamp; segment timing is relative to the original video. Use peer performance only as a comparable benchmark, not causal proof.
+
+### Implemented creative intelligence
+
+`meraki.intelligence.analyze_creative_intelligence(request, evidence_bundle, metrics=None)` returns one structured insight per verified client ad in the request campaign. It uses ad/campaign IDs, linked media paths and file metadata, eligible-scope audience facts, delivery impressions/clicks/interactions, timestamped video playback/CTA metrics, and (when supplied) Stage 3 primary/secondary results and completed comparison arms.
+
+- Image/video files are not opened or visually interpreted. The result explicitly identifies asset references as metadata-only and never describes visual content.
+- CTR and video segment retention are descriptive response metrics, not substitutes for the named qualifying outcome. Comparisons are restricted to observed client creatives in shared eligible scopes; cohort differences do not establish creative causation.
+- Completed comparison patterns require confirmed primary results for both arms. Secondary status is reported separately; the analyzer does not declare statistical significance or a causal winner.
+- Recommendations are labeled as AI-generated test hypotheses or evidence-gap guidance. They retain the existing creative as a baseline, suggest testing one copy/CTA or opening change at a time, and direct evaluation to the request's exact primary objective and protected secondary metric.
+- Confidence is moderate only when a consistent two-arm comparison has confirmed primary results, passing secondary results, and one verified client ad per arm; otherwise it is low or unavailable. Missing creative, audience, delivery, outcome, and asset evidence is surfaced rather than filled with assumptions.
 
 ## Unresolved questions before implementation
 

@@ -4,8 +4,15 @@ from pathlib import Path
 from meraki.config import DATASET_DIR
 
 
-def dataset_path(filename: str | Path) -> Path:
-    root = DATASET_DIR.resolve()
+def dataset_path(
+    filename: str | Path,
+    dataset_dir: str | Path | None = None,
+) -> Path:
+    root = (
+        DATASET_DIR.resolve()
+        if dataset_dir is None
+        else Path(dataset_dir).expanduser().resolve()
+    )
     path = (root / filename).resolve()
     try:
         path.relative_to(root)
@@ -21,8 +28,11 @@ def _require_file(path: Path, description: str) -> None:
         raise IsADirectoryError(f"{description} is not a file: {path}")
 
 
-def load_csv(filename: str) -> list[dict[str, str]]:
-    path = dataset_path(filename)
+def load_csv(
+    filename: str,
+    dataset_dir: str | Path | None = None,
+) -> list[dict[str, str]]:
+    path = dataset_path(filename, dataset_dir)
     _require_file(path, "CSV file")
 
     try:
@@ -48,8 +58,10 @@ def load_csv(filename: str) -> list[dict[str, str]]:
         raise ValueError(f"Unable to read CSV file {path}: {exc}") from exc
 
 
-def load_marketing_requests() -> list[dict[str, str]]:
-    return load_csv("marketing_requests.csv")
+def load_marketing_requests(
+    dataset_dir: str | Path | None = None,
+) -> list[dict[str, str]]:
+    return load_csv("marketing_requests.csv", dataset_dir)
 
 
 def load_sample_marketing_requests() -> list[dict[str, str]]:

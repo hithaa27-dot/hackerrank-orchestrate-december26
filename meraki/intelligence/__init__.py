@@ -15,6 +15,14 @@ from meraki.intelligence.metrics import (
     MetricResult,
     analyze_campaign_metrics,
 )
+from meraki.intelligence.creative import (
+    CreativeConfidence,
+    CreativeInsight,
+    CreativeIntelligenceAnalysis,
+    CreativeIntelligenceIssue,
+    RecommendationType,
+    analyze_creative_intelligence,
+)
 
 __all__ = [
     "EvidenceBundle",
@@ -28,4 +36,10 @@ __all__ = [
     "MetricIssue",
     "MetricResult",
     "analyze_campaign_metrics",
+    "CreativeConfidence",
+    "CreativeInsight",
+    "CreativeIntelligenceAnalysis",
+    "CreativeIntelligenceIssue",
+    "RecommendationType",
+    "analyze_creative_intelligence",
 ]

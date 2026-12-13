@@ -631,7 +631,7 @@ def _comparisons(
         design_values = {
             (
                 item.details.get("assignment_method"),
-                item.details.get("changed_element"),
+                item.details.get("changed_element", item.metric_value),
                 item.details.get("held_fixed"),
             )
             for item in arm_items

@@ -62,6 +62,28 @@ The supplied performance figures are synthetic. Each request is a separate clien
 
 See the [problem statement](problem_statement.md#input) for how to use the request fields and reporting cutoff.
 
+Creative insight analysis is available through `meraki.intelligence.analyze_creative_intelligence`. It connects ads, assets, eligible audiences, delivery metrics, settled Stage 3 metrics, and comparison records by verified IDs. It uses catalog/media metadata and numeric segment reports only; it does not visually inspect image or video files, and it labels recommendations as test hypotheses rather than observed effects.
+
+The local per-request workflow is available through `meraki.agent.orchestrate_request`. It composes retrieval, cutoff/eligibility review, Stage 3 metrics, deterministic budget optimization, creative insights, categorized evidence-backed statements, and final invariant checks. It does not call an external LLM. Structured request fields are extracted directly; free-text constraints are deliberately not inferred, so callers must attest `question_reviewed=True` before the optimizer can allocate. Future quote packages must be supplied explicitly; this API does not process the full 500-case set.
+
+The local merAkI workspace combines the browser interface and HTTP API without adding dependencies. Run `python code/api.py` and open `http://127.0.0.1:8000/`. The interface uses the real request catalog and engine responses for its dashboard, decision, evidence, analysis, and selected-batch screens; its decision assistant answers from the loaded evidence rather than generic advice. The Creative gallery shows actual media files mapped from `ads.sqlite`, and can load eligible, cutoff-aware performance evidence for a selected request. Media previews are served only from inside the configured `dataset/media/` directory; visual content is not automatically labeled. See [`docs/API.md`](./docs/API.md) for request schemas and API endpoints.
+
+Generate the submission file from the scored requests through the same API:
+
+```bash
+python code/main.py
+```
+
+This writes and validates UTF-8 `output.csv` at the repository root using the official column order, compact JSON arrays, request order, citations, and budget reconciliation. The output validator rejects unknown JSON fields, invalid IDs/citations, duplicate decisions, invalid budget totals, and paths other than the root `output.csv`; it does not modify the supplied sample files.
+
+Run the full deterministic evaluation against all 500 scored requests and the generated submission:
+
+```bash
+python code/evaluation/main.py
+```
+
+The evaluator writes per-case verdicts to `code/evaluation/evaluation.md`, token and cost accounting to `code/evaluation/usage_report.md`, and detailed machine-readable checks to `code/evaluation/results.json`. It separately compares the 37 worked sample plans as examples, not accuracy labels. The evaluator does not call an external model or rewrite `output.csv`.
+
 ---
 
 ## Output

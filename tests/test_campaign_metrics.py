@@ -303,7 +303,6 @@ class CampaignMetricsTests(unittest.TestCase):
                         "comparison_id": "comparison_a",
                         "arm_id": arm_id,
                         "assignment_method": "random",
-                        "changed_element": "opening",
                         "held_fixed": "audience",
                     },
                     delivery_id=delivery_id,
@@ -315,6 +314,7 @@ class CampaignMetricsTests(unittest.TestCase):
         self.assertEqual(len(analysis.comparisons), 1)
         arms = analysis.comparisons[0].arms
         self.assertEqual([arm.arm_id for arm in arms], ["arm_a", "arm_b"])
+        self.assertEqual([arm.changed_element for arm in arms], ["opening", "opening"])
         self.assertEqual([arm.deliveries[0].primary.value for arm in arms], [3, 4])
         self.assertEqual(
             [arm.deliveries[0].delivery_id for arm in arms],

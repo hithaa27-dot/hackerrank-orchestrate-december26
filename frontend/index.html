@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#c1dbe8">
+    <meta name="description" content="merAkI marketing intelligence workspace">
+    <title>merAkI — Marketing intelligence</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="merAkI home">
+          <span class="brand-mark" aria-hidden="true">m</span>
+          <span class="brand-copy">
+            <strong>merAkI</strong>
+            <small>MARKETING INTELLIGENCE</small>
+          </span>
+        </a>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="primary-nav">
+          <button class="nav-item is-active" data-page="dashboard">
+            <span class="nav-glyph glyph-overview" aria-hidden="true"></span>
+            <span>Overview</span>
+          </button>
+          <button class="nav-item" data-page="requests">
+            <span class="nav-glyph glyph-request" aria-hidden="true"></span>
+            <span>Requests</span>
+          </button>
+          <button class="nav-item" data-page="intelligence">
+            <span class="nav-glyph glyph-intelligence" aria-hidden="true"></span>
+            <span>Intelligence</span>
+          </button>
+          <button class="nav-item" data-page="creatives">
+            <span class="nav-glyph glyph-creative" aria-hidden="true"></span>
+            <span>Creative gallery</span>
+          </button>
+          <button class="nav-item" data-page="decision">
+            <span class="nav-glyph glyph-decision" aria-hidden="true"></span>
+            <span>Decision</span>
+          </button>
+          <button class="nav-item" data-page="evidence">
+            <span class="nav-glyph glyph-evidence" aria-hidden="true"></span>
+            <span>Evidence</span>
+          </button>
+          <button class="nav-item" data-page="evaluation">
+            <span class="nav-glyph glyph-evaluation" aria-hidden="true"></span>
+            <span>Evaluation</span>
+          </button>
+        </nav>
+        <div class="sidebar-spacer"></div>
+        <section class="sidebar-note">
+          <span class="note-spark" aria-hidden="true">✦</span>
+          <p>Evidence first.<br><strong>Clarity always.</strong></p>
+        </section>
+        <div class="api-state">
+          <span class="status-dot is-pending" id="apiDot"></span>
+          <span id="apiStatus">Connecting to engine</span>
+        </div>
+        <div class="sidebar-footer">A calmer way to make the next move.</div>
+      </aside>
+
+      <main class="main-shell">
+        <header class="topbar">
+          <div class="breadcrumb"><span>merAkI</span><span class="crumb-separator">/</span><span id="topbarSection">Overview</span></div>
+          <div class="topbar-actions">
+            <span class="engine-badge"><span class="engine-dot"></span> Deterministic engine</span>
+            <button class="assistant-trigger" id="assistantToggle" aria-expanded="false">
+              <span class="assistant-orbit" aria-hidden="true">✦</span>
+              Ask the decision assistant
+            </button>
+          </div>
+        </header>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow" id="viewEyebrow">YOUR SIGNAL, MADE CLEAR</p>
+            <h1 id="viewTitle">Here’s the signal.</h1>
+            <p id="viewSubtitle">A live view of requests, decisions and evidence from your merAkI engine.</p>
+          </div>
+          <button class="icon-button refresh-button" id="refreshButton" aria-label="Refresh workspace" title="Refresh workspace">
+            <span aria-hidden="true">↻</span>
+          </button>
+        </section>
+        <div id="globalMessage" class="global-message" role="status" hidden></div>
+        <div id="pageContent" aria-live="polite">
+          <div class="loading-panel"><span class="spinner"></span><span>Connecting to your intelligence workspace…</span></div>
+        </div>
+        <footer class="main-footer">
+          <span>merAkI <span class="footer-divider">·</span> Decisions grounded in your campaign evidence</span>
+          <span id="footerAsOf">Live workspace</span>
+        </footer>
+      </main>
+    </div>
+
+    <div class="assistant-backdrop" id="assistantBackdrop" hidden></div>
+    <aside class="assistant-panel" id="assistantPanel" aria-label="Decision assistant" aria-hidden="true" inert>
+      <div class="assistant-header">
+        <div class="assistant-heading">
+          <span class="assistant-avatar" aria-hidden="true">✦</span>
+          <div>
+            <strong>Decision assistant</strong>
+            <small>Answers from the selected decision only</small>
+          </div>
+        </div>
+        <button class="icon-button close-assistant" id="assistantClose" aria-label="Close assistant">×</button>
+      </div>
+      <div class="assistant-context" id="assistantContext">Select and analyze a request to begin.</div>
+      <div class="chat-messages" id="chatMessages" aria-live="polite">
+        <div class="chat-message assistant-message">
+          <span class="message-avatar">m</span>
+          <p>I can explain the selected decision, its evidence, metrics, constraints or creative insights. I won’t fill gaps with generic advice.</p>
+        </div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <label class="sr-only" for="chatInput">Ask about this decision</label>
+        <textarea id="chatInput" rows="2" placeholder="Ask about this decision…" required></textarea>
+        <button class="send-button" type="submit" aria-label="Send question">↑</button>
+      </form>
+      <p class="assistant-disclaimer">Evidence-grounded · No external AI service</p>
+    </aside>
+  </body>
+</html>
