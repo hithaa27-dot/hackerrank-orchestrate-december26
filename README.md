@@ -68,6 +68,71 @@ The local per-request workflow is available through `meraki.agent.orchestrate_re
 
 The local merAkI workspace combines the browser interface and HTTP API without adding dependencies. Run `python code/api.py` and open `http://127.0.0.1:8000/`. The interface uses the real request catalog and engine responses for its dashboard, decision, evidence, analysis, and selected-batch screens; its decision assistant answers from the loaded evidence rather than generic advice. The Creative gallery shows actual media files mapped from `ads.sqlite`, and can load eligible, cutoff-aware performance evidence for a selected request. Media previews are served only from inside the configured `dataset/media/` directory; visual content is not automatically labeled. See [`docs/API.md`](./docs/API.md) for request schemas and API endpoints.
 
+## Run the merAkI local demo
+
+### Prerequisites
+
+- Git.
+- Python 3.10 or later (verified here with Python 3.10.7).
+- SQLite support provided by Python's standard-library `sqlite3` module.
+- No third-party Python packages, Node.js, or separate frontend build are required. `requirements.txt` currently declares no third-party dependencies.
+
+### Install and start
+
+Clone the repository:
+
+```bash
+git clone https://github.com/interviewstreet/hackerrank-orchestrate-december26.git
+cd hackerrank-orchestrate-december26
+```
+
+On Windows PowerShell, create and activate a virtual environment, then install the (currently empty) dependency manifest and start the combined frontend/API server:
+
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python code\api.py
+```
+
+On macOS or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python code/api.py
+```
+
+Open `http://127.0.0.1:8000/`. The API serves the static frontend from the same origin; there is no separate frontend installation or development server. `GET http://127.0.0.1:8000/health` verifies that the local dataset is available.
+
+The supplied SQLite databases and campaign briefs are already initialized in `dataset/`; no migrations or database setup command is needed. By default, merAkI reads the repository's `dataset/` directory. To use another complete dataset directory, set `MERAKI_DATASET_DIR` before starting the server. For example:
+
+```powershell
+$env:MERAKI_DATASET_DIR = "C:\path\to\dataset"
+```
+
+```bash
+export MERAKI_DATASET_DIR=/path/to/dataset
+```
+
+The directory must contain the supplied SQLite files, `campaign_briefs/`, and `media/`. The application reads supplied evidence without modifying it. Optional server settings are `MERAKI_API_HOST` (default `127.0.0.1`), `MERAKI_API_PORT` (default `8000`), and `MERAKI_API_LOG_LEVEL` (default `INFO`). The application does not load a `.env` file; configure variables in the shell that launches it.
+
+### Authentication and demo access
+
+Authentication and user accounts are not implemented. No login or demo credentials are required or available. The API is unauthenticated and is intended for local development; do not expose it to an untrusted network. Decisions are kept in process memory and are cleared when the server stops.
+
+### Demonstration workflow
+
+1. Start the server and open the dashboard at `http://127.0.0.1:8000/`.
+2. Open **Creative gallery** to view actual ads and their supplied image/video assets. Select a request to attach its eligible, cutoff-aware delivery evidence.
+3. Open **Requests**, select a real marketing request, and review its objective, budget, success event, protected metric, cutoff, and free-text question. Attest that the question was reviewed before analysis.
+4. Submit the request with **Analyze**. The browser sends the selected dataset row to `POST /requests`; the API validates it and calls the deterministic intelligence pipeline.
+5. Review the returned budget allocation and unallocated amount in **Decision**, then inspect categorized reasoning, constraint results, and source citations in **Evidence**.
+6. Open **Intelligence** for the returned campaign metrics, comparisons, and creative insights. These come from the API decision, not frontend sample data.
+
+The request form currently sends no future placement quotes. Since the optimizer requires explicit quotes as well as confirmed eligible primary and protected-metric evidence, it may correctly leave the request budget unallocated. Do not interpret historical spend as a future quote or recommendation. Authentication, persistent decision storage, automatic visual asset analysis, and a frontend quote-entry flow are unavailable.
+
 Generate the submission file from the scored requests through the same API:
 
 ```bash
